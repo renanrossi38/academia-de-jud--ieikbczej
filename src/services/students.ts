@@ -74,33 +74,16 @@ export function accessOptionsFor(student: Student): {
   return { own, guardian, guardianEmail, none: !own && !guardian }
 }
 
-// Senha inicial gerada para o aluno (exibida uma única vez)
+/** Senha inicial PADRÃO de todo acesso gerado pelo painel — decisão do dono
+ * (Judô Tatsu): acesso do próprio aluno e do responsável nascem com ela. É
+ * senha INICIAL: o usuário final pode trocá-la depois na própria conta. */
+export const DEFAULT_INITIAL_PASSWORD = 'judotatsu'
+
+/** Senha inicial de um acesso gerado (fixa: DEFAULT_INITIAL_PASSWORD).
+ * Mantida como função porque o fluxo de criação e o diálogo de confirmação
+ * a exibem como "senha gerada". */
 export function generateInitialPassword(): string {
-  const lower = 'abcdefghijkmnopqrstuvwxyz'
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const digits = '23456789'
-  const symbols = '!@#$%&*'
-  const all = lower + upper + digits + symbols
-
-  const pick = (set: string) => set[Math.floor(Math.random() * set.length)]
-
-  let password =
-    pick(lower) +
-    pick(upper) +
-    pick(digits) +
-    pick(symbols) +
-    pick(upper) +
-    pick(lower) +
-    pick(digits) +
-    pick(symbols)
-
-  // Embaralha para não deixar o padrão fixo nos 4 primeiros caracteres
-  password = password
-    .split('')
-    .sort(() => Math.random() - 0.5)
-    .join('')
-
-  return password
+  return DEFAULT_INITIAL_PASSWORD
 }
 
 /** Rótulos dos campos da ficha do aluno, para mensagens de erro específicas. */

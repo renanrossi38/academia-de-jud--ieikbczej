@@ -17,6 +17,7 @@ import {
   studentsService,
   GuardianEmailInUseError,
   linkStudentToExistingUser,
+  DEFAULT_INITIAL_PASSWORD,
 } from '@/services/students'
 import { Loader2, Copy, Check, KeyRound, Users } from 'lucide-react'
 
@@ -147,13 +148,13 @@ export const StudentAccessDialog: React.FC<StudentAccessDialogProps> = ({
                   <>
                     A conta do <strong>responsável</strong> foi criada e já está vinculada ao aluno{' '}
                     <strong>{student.name}</strong> — ao logar, ele acompanha as mensalidades,
-                    pedidos e presenças do dependente. Guarde a senha inicial gerada — ela será
-                    exibida <strong>apenas uma vez</strong>.
+                    pedidos e presenças do dependente. Passe a senha inicial abaixo para ele — é a
+                    senha padrão da academia, e ele pode trocá-la depois na própria conta.
                   </>
                 ) : (
                   <>
-                    A conta de <strong>aluno</strong> foi criada. Guarde a senha inicial gerada —
-                    ela será exibida <strong>apenas uma vez</strong>.
+                    A conta de <strong>aluno</strong> foi criada. Passe a senha inicial abaixo para
+                    ele — é a senha padrão da academia, e ele pode trocá-la depois na própria conta.
                   </>
                 )}
               </DialogDescription>
@@ -168,7 +169,7 @@ export const StudentAccessDialog: React.FC<StudentAccessDialogProps> = ({
               </div>
               <div>
                 <Label className="text-[10px] uppercase tracking-wider text-[#6B6560] font-serif">
-                  Senha inicial
+                  Senha inicial (padrão — pode ser trocada depois)
                 </Label>
                 <div className="flex items-center gap-2 mt-0.5">
                   <code className="flex-1 text-sm font-mono font-bold text-[#C1272D] bg-white border border-[#E8E0D5] rounded-md px-3 py-2 select-all">
@@ -250,13 +251,15 @@ export const StudentAccessDialog: React.FC<StudentAccessDialogProps> = ({
                 {isGuardian ? (
                   <>
                     Cria a conta do <strong>responsável</strong> de {student?.name} com o e-mail{' '}
-                    <strong>{accessEmail}</strong> e uma senha inicial gerada pelo sistema. Ao
-                    logar, o responsável acompanha as mensalidades, pedidos e presenças do aluno.
+                    <strong>{accessEmail}</strong> e a senha inicial padrão{' '}
+                    <strong>{DEFAULT_INITIAL_PASSWORD}</strong>. Ao logar, o responsável acompanha
+                    as mensalidades, pedidos e presenças do aluno.
                   </>
                 ) : (
                   <>
                     Cria uma conta de login para <strong>{student?.name}</strong> com o e-mail{' '}
-                    <strong>{accessEmail}</strong> e uma senha inicial gerada pelo sistema.
+                    <strong>{accessEmail}</strong> e a senha inicial padrão{' '}
+                    <strong>{DEFAULT_INITIAL_PASSWORD}</strong>.
                   </>
                 )}
               </DialogDescription>

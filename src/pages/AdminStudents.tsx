@@ -41,6 +41,14 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -77,7 +85,20 @@ import {
   Users,
   Wallet,
   Settings,
+  ArrowDownAZ,
+  ArrowUpAZ,
 } from 'lucide-react'
+
+/** Chaves de ordenação da listagem de alunos (controle acima da tabela). */
+type StudentSortKey = 'nome' | 'idade' | 'mensalidade' | 'cadastro'
+
+/** Rótulos do controle de ordenação (ordem padrão: ascendente). */
+const SORT_OPTIONS: Record<StudentSortKey, { label: string }> = {
+  nome: { label: 'Nome' },
+  idade: { label: 'Idade' },
+  mensalidade: { label: 'Mensalidade' },
+  cadastro: { label: 'Cadastro' },
+}
 
 /** Insere ou substitui um aluno pelo id (evita duplicar com o realtime). */
 const upsert = (list: Student[], record: Student): Student[] =>
@@ -137,6 +158,9 @@ export default function AdminStudents() {
   const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set())
   const [isLoading, setIsLoading] = useState(true)
   const [search, setSearch] = useState('')
+  /** Ordenação da listagem (controle acima da tabela/cartões). */
+  const [sortKey, setSortKey] = useState<StudentSortKey>('nome')
+  const [sortAscending, setSortAscending] = useState(true)
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null)
@@ -371,14 +395,56 @@ export default function AdminStudents() {
 
   const filteredStudents = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return students
-    return students.filter(
-      (s) =>
-        (s.name || '').toLowerCase().includes(term) ||
-        (s.email || '').toLowerCase().includes(term) ||
-        (s.phone || '').toLowerCase().includes(term),
-    )
-  }, [students, search])
+    const list = !term
+      ? students
+      : students.filter(
+          (s) =>
+            (s.name || '').toLowerCase().includes(term) ||
+            (s.email || '').toLowerCase().includes(term) ||
+            (s.phone || '').toLowerCase().includes(term),
+        )
+
+    // Ordenação da listagem (escolhida no controle acima da tabela): nome
+    // (alfabética), idade (data de nascimento), situação da mensalidade
+    // (inadimplentes primeiro) e cadastro (mais recentes primeiro). Desempate
+    // sempre pelo nome, para que a ordem nunca "pisque" entre renderizações.
+    const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' })
+    const byName = (a: Student, b: Student) =>
+      collator.compare((a.name || '').trim(), (b.name || '').trim())
+
+    const sorters: Record<StudentSortKey, (a: Student, b: Student) => number> = {
+      nome: byName,
+      idade: (a, b) => {
+        // Sem data de nascimento vai para o fim; empate cai no nome.
+        if (!a.birth_date && !b.birth_date) return byName(a, b)
+        if (!a.birth_date) return 1
+        if (!b.birth_date) return -1
+        // String ISO "YYYY-MM-DD" em ordem crescente = do mais velho ao mais
+        // novo; com ascendente=false, os mais novos vêm primeiro.
+        const cmp = a.birth_date.slice(0, 10).localeCompare(b.birth_date.slice(0, 10))
+        return cmp !== 0 ? -cmp : byName(a, b)
+      },
+      mensalidade: (a, b) => {
+        const rank = (s: Student): number => {
+          const standing = standingOf(s, feesByStudent[s.id] || [])
+          if (standing === 'inadimplente') return 0 // primeiro: precisa de atenção
+          if (standing === 'em_dia') return 1
+          return 2 // sem lançamentos por último
+        }
+        return rank(a) !== rank(b) ? rank(a) - rank(b) : byName(a, b)
+      },
+      cadastro: (a, b) => {
+        // Mais recentes primeiro; sem "created", pelo nome.
+        if (!a.created && !b.created) return byName(a, b)
+        if (!a.created) return 1
+        if (!b.created) return -1
+        return b.created.localeCompare(a.created) || byName(a, b)
+      },
+    }
+    const sorter = sorters[sortKey]
+    return [...list].sort((a, b) => (sortAscending ? sorter(a, b) : -sorter(a, b)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, search, sortKey, sortAscending, feesByStudent, enrolledIds])
 
   const activeCount = students.filter((s) => s.active).length
   const inactiveCount = students.length - activeCount
@@ -756,8 +822,8 @@ export default function AdminStudents() {
         ]}
       />
 
-      {/* Busca */}
-      <div className="flex items-center gap-3 mb-4">
+      {/* Busca + ordenação */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6560]" />
           <Input
@@ -775,6 +841,54 @@ export default function AdminStudents() {
               <X className="w-4 h-4" />
             </button>
           )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Label
+            htmlFor="students-sort"
+            className="text-[11px] font-serif uppercase tracking-wider text-[#6B6560] hidden sm:inline"
+          >
+            Ordenar por
+          </Label>
+          <div className="flex items-center gap-1 rounded-lg border border-[#E8E0D5] bg-white p-1">
+            {(Object.keys(SORT_OPTIONS) as StudentSortKey[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSortKey(key)}
+                aria-pressed={sortKey === key}
+                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#C1272D] ${
+                  sortKey === key
+                    ? 'bg-[#C1272D] text-white'
+                    : 'text-[#6B6560] hover:text-[#1C1B1A] hover:bg-[#FAF6F0]'
+                }`}
+              >
+                {SORT_OPTIONS[key].label}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setSortAscending((v) => !v)}
+            aria-label={
+              sortAscending
+                ? `Inverter para decrescente (atual: ${SORT_OPTIONS[sortKey].label} ascendente)`
+                : `Inverter para crescente (atual: ${SORT_OPTIONS[sortKey].label} decrescente)`
+            }
+            title={
+              sortAscending
+                ? 'Ordem ascendente — clique para inverter'
+                : 'Ordem descendente — clique para inverter'
+            }
+            className="h-10 w-10 border-[#E8E0D5] text-[#1C1B1A] hover:bg-[#FAF6F0] shrink-0"
+          >
+            {sortAscending ? (
+              <ArrowDownAZ className="w-4 h-4" />
+            ) : (
+              <ArrowUpAZ className="w-4 h-4" />
+            )}
+          </Button>
         </div>
       </div>
 
